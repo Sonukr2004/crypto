@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SecureVault — Server Inspector</title>
+  <meta name="description" content="The operator's view of SecureVault. Everything the server can see: ciphertext, wrapped keys, encrypted metadata — and none of the plaintext." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2338e8d0' d='M12 2l8 3v6c0 5.1-3.4 9.3-8 11-4.6-1.7-8-5.9-8-11V5l8-3z'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="admin-body">
+  <div class="orbs" aria-hidden="true"><span class="orb orb-a"></span><span class="orb orb-b"></span><span class="orb orb-c"></span></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="brand-mark">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5.1-3.4 9.3-8 11-4.6-1.7-8-5.9-8-11V5l8-3z"/><path class="check" d="M10.6 14.6l-2-2-1.4 1.4 3.4 3.4 6-6-1.4-1.5z"/></svg>
+      </span>
+      <span>SecureVault</span>
+      <span class="tag danger-tag">server operator view</span>
+    </a>
+    <div class="topbar-right">
+      <span class="pill"><span class="dot ok"></span> root@vault</span>
+      <a class="btn ghost sm" href="/">Back to app</a>
+      <button class="btn danger sm" id="admin-lock" type="button">Sign out</button>
+    </div>
+  </header>
+
+  <main class="dash container">
+    <section class="dash-head">
+      <div>
+        <span class="kicker">Server inspector</span>
+        <h1>What the server can actually see</h1>
+        <p class="muted">This page is the operator's honest view: every row in the database and every byte on disk. Open a file, search for plaintext, even corrupt a ciphertext byte — then watch the client refuse to decrypt it.</p>
+      </div>
+      <div class="glass enc-status warn"><span class="dot warn"></span> no decryption keys here</div>
+    </section>
+
+    <!-- gate -->
+    <div id="admin-gate" class="panel glass gate">
+      <h2>Operator sign-in</h2>
+      <p class="muted small">This is a demo admin key, not a user session. Default: <code>demo-admin</code> (set <code>SV_ADMIN_KEY</code> to change it).</p>
+      <form id="gate-form">
+        <label class="field">Admin key
+          <input id="gate-key" type="password" placeholder="demo-admin" autocomplete="off" required />
+        </label>
+        <p id="gate-error" class="error hidden"></p>
+        <button class="btn primary" type="submit">Open inspector</button>
+      </form>
+    </div>
+
+    <div id="admin-main" class="hidden">
+      <section class="stat-grid" id="admin-stats"></section>
+
+      <div class="dash-cols">
+        <section class="panel glass">
+          <div class="panel-head"><h2>Zero-knowledge proof</h2><span class="tag ok">run it live</span></div>
+          <p class="muted small">Search every blob and metadata column for the plaintext words you uploaded. A zero-knowledge server finds nothing — only ciphertext.</p>
+          <div class="search-row">
+            <input id="search-term" placeholder="e.g. secret, password, hello" />
+            <button id="search-btn" class="btn primary sm" type="button">Search server</button>
+          </div>
+          <div id="search-result" class="search-result muted small">No search yet.</div>
+        </section>
+
+        <section class="panel glass">
+          <div class="panel-head"><h2>Operator notes</h2><span class="tag">read me</span></div>
+          <ul class="check-list compact">
+            <li><span>✓</span> Ciphertext blobs are opaque; there is no decrypt button here.</li>
+            <li><span>✓</span> Wrapped DEKs need a user's private key, which never arrives.</li>
+            <li><span>✓</span> Metadata is encrypted, so even filenames are hidden.</li>
+            <li><span>⚡</span> Try <strong>Tamper</strong> on a file, then download it in the app — integrity check fails.</li>
+          </ul>
+        </section>
+      </div>
+
+      <section class="panel glass">
+        <div class="panel-head"><div><h2>Users</h2><p class="muted small">What a leaked users table reveals.</p></div><span class="tag" id="user-count">0</span></div>
+        <div class="table-wrap"><table class="data-table" id="user-table"></table></div>
+      </section>
+
+      <section class="panel glass">
+        <div class="panel-head"><div><h2>Stored files</h2><p class="muted small">Ciphertext size, wrapped keys, encrypted metadata. No names.</p></div><span class="tag" id="file-count">0</span></div>
+        <div class="table-wrap"><table class="data-table" id="file-table"></table></div>
+      </section>
+
+      <section class="panel glass">
+        <div class="panel-head"><h2>Global audit log</h2><span class="tag">every action</span></div>
+        <div id="admin-audit" class="audit-list tall"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- inspector modal -->
+  <div id="blob-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="blob-title">
+    <div class="modal-card glass details-card">
+      <button class="modal-close" data-close="blob-modal" aria-label="Close">×</button>
+      <h2 id="blob-title">Ciphertext blob</h2>
+      <p class="muted small">Exactly what is sitting on the server's disk.</p>
+      <div id="blob-body" class="details-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/static/admin.mjs"></script>
+</body>
+</html>

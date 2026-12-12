@@ -1,0 +1,18 @@
+services:
+  securevault:
+    build: .
+    image: securevault:latest
+    ports:
+      - "8000:8000"
+    environment:
+      SV_DATA_DIR: /data
+      SV_MAX_UPLOAD_MB: "64"
+      SV_QUOTA_MB: "100"
+      # Change this before exposing the inspector outside localhost.
+      SV_ADMIN_KEY: demo-admin
+    volumes:
+      - vault-data:/data
+    restart: unless-stopped
+
+volumes:
+  vault-data:

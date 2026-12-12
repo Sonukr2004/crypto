@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SecureVault — Confidential cloud storage the cloud cannot read</title>
+  <meta name="description" content="A cryptographic framework for confidential cloud file storage and sharing. Client-side AES-256-GCM, P-256 ECDH envelope encryption, zero plaintext on the server." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2338e8d0' d='M12 2l8 3v6c0 5.1-3.4 9.3-8 11-4.6-1.7-8-5.9-8-11V5l8-3z'/%3E%3Cpath fill='%2305070f' d='M10.6 14.6l-2-2-1.4 1.4 3.4 3.4 6-6-1.4-1.5z'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="orbs" aria-hidden="true"><span class="orb orb-a"></span><span class="orb orb-b"></span><span class="orb orb-c"></span></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <!-- ============================== LANDING ============================== -->
+  <div id="landing-view">
+    <header class="nav container">
+      <a class="brand" href="#top">
+        <span class="brand-mark">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5.1-3.4 9.3-8 11-4.6-1.7-8-5.9-8-11V5l8-3z"/><path class="check" d="M10.6 14.6l-2-2-1.4 1.4 3.4 3.4 6-6-1.4-1.5z"/></svg>
+        </span>
+        <span>SecureVault</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#how">How it works</a>
+        <a href="#security">Security model</a>
+        <a href="/admin" target="_blank" rel="noopener">Server inspector</a>
+        <a href="/docs" target="_blank" rel="noopener">API</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="btn ghost" data-auth="login">Sign in</button>
+        <button class="btn primary" data-auth="register">Create account</button>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero container">
+        <div class="hero-copy">
+          <span class="badge"><span class="pulse"></span> Zero-knowledge by design</span>
+          <h1>Confidential cloud storage the cloud <em>cannot read</em>.</h1>
+          <p class="lede">
+            SecureVault encrypts every file in your browser with AES-256-GCM before it touches
+            the network. Keys are wrapped with P-256 ECDH, so you can share files without ever
+            handing the server your secrets.
+          </p>
+          <div class="hero-cta">
+            <button class="btn primary lg" data-auth="register">Start encrypting</button>
+            <button class="btn ghost lg" data-demo-tour="1">Guided demo</button>
+          </div>
+          <div class="chips">
+            <span>AES-256-GCM</span><span>P-256 ECDH</span><span>PBKDF2 · 600k</span><span>Per-file DEK</span>
+          </div>
+        </div>
+
+        <div class="glass demo-card">
+          <div class="demo-head">
+            <span class="traffic"><i></i><i></i><i></i></span>
+            <span class="mono">live encryption playground</span>
+            <span class="tag js">WebCrypto</span>
+          </div>
+          <label class="field-label" for="demo-input">Plaintext</label>
+          <textarea id="demo-input" rows="3" spellcheck="false">The launch codes are hidden inside this sentence.</textarea>
+          <div class="demo-actions">
+            <button id="demo-encrypt" class="btn primary sm" type="button">Encrypt in browser</button>
+            <button id="demo-decrypt" class="btn ghost sm" type="button" disabled>Decrypt</button>
+          </div>
+          <div class="demo-row"><span class="mono muted">ciphertext</span><span class="mono muted" id="demo-size"></span></div>
+          <pre id="demo-cipher" class="code-out">—</pre>
+          <div class="demo-row"><span class="mono muted">AES-256 key (this tab only)</span></div>
+          <code id="demo-key" class="code-out small">—</code>
+          <p class="footnote"><span class="lockmini">🔒</span> Runs entirely in this tab. No request, no server, no key escrow.</p>
+        </div>
+      </section>
+
+      <section id="how" class="section container">
+        <div class="section-head">
+          <span class="kicker">The protocol</span>
+          <h2>Four steps. Zero plaintext on the server.</h2>
+          <p class="muted">The same flow powers the web app, the Python SDK and the CLI.</p>
+        </div>
+        <div class="flow-grid">
+          <article class="flow-step">
+            <div class="step-num">01</div>
+            <div class="icon-circle">🔑</div>
+            <h3>Derive keys locally</h3>
+            <p>Your password is stretched with PBKDF2-HMAC-SHA256 (600,000 rounds) into a key-encryption key. The server stores only a verifier — never the password.</p>
+          </article>
+          <article class="flow-step">
+            <div class="step-num">02</div>
+            <div class="icon-circle">🛡️</div>
+            <h3>Encrypt in the browser</h3>
+            <p>Each file gets a fresh 256-bit DEK. Plaintext is sealed in 1&nbsp;MiB AES-256-GCM chunks, bound to the file id with authenticated additional data.</p>
+          </article>
+          <article class="flow-step">
+            <div class="step-num">03</div>
+            <div class="icon-circle">📦</div>
+            <h3>Upload ciphertext only</h3>
+            <p>The blob, encrypted filename/size metadata and a wrapped DEK go to the server. It can store them, count them and delete them — but not open them.</p>
+          </article>
+          <article class="flow-step">
+            <div class="step-num">04</div>
+            <div class="icon-circle">🤝</div>
+            <h3>Share by re-wrapping</h3>
+            <p>To share, your browser unwraps the DEK and seals it to the recipient's P-256 public key. Their browser unwraps it with their private key. Revoke by deleting the wrapped copy.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="security" class="section container">
+        <div class="split">
+          <div class="split-copy">
+            <span class="kicker">The security model</span>
+            <h2>All the server ever holds is ciphertext.</h2>
+            <p class="muted">
+              SecureVault is built so a database leak or a curious operator cannot read user files.
+              Open the network tab while uploading: the request body is an opaque envelope.
+            </p>
+            <ul class="check-list">
+              <li><span>✓</span> Passwords are <strong>never transmitted</strong> — only a challenge-response proof.</li>
+              <li><span>✓</span> Private identity keys are wrapped with a password-derived KEK.</li>
+              <li><span>✓</span> DEKs are wrapped with P-256 ECDH + HKDF-SHA256 + AES-GCM (ECIES).</li>
+              <li><span>✓</span> File names and sizes live inside the encrypted metadata blob.</li>
+              <li><span>✓</span> Every chunk is authenticated; tampering fails closed.</li>
+              <li><span>✓</span> Sharing and revocation are auditable server-side without exposing content.</li>
+            </ul>
+          </div>
+          <div class="glass code-card">
+            <div class="code-card-head"><span class="mono">GET /api/files</span><span class="tag">server view</span></div>
+<pre class="code-out large">{
+  "file_id": "9f2c41b8a0d34e6f9c1a77e2b3d4c5e6",
+  "owner": "alice",
+  "ciphertext_size": 4194329,
+  "encrypted_metadata": "q83v6K...9xQ==",
+  "wrapped_dek": "ANsBA...RkA==",
+  "name": null,
+  "content": null,
+  "plaintext": null
+}</pre>
+            <div class="code-card-foot">
+              <span class="dot ok"></span> 4,194,329 bytes of unreadable envelope
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section container">
+        <div class="feature-grid">
+          <article class="feature">
+            <div class="icon-circle sm">🔐</div>
+            <h3>Envelope encryption</h3>
+            <p>A unique DEK per file, wrapped for each authorized identity. Rotating or revoking a share never re-encrypts the whole file.</p>
+          </article>
+          <article class="feature">
+            <div class="icon-circle sm">🧩</div>
+            <h3>Chunked &amp; authenticated</h3>
+            <p>1 MiB AES-GCM chunks with per-chunk AAD bind ciphertext to the file id, chunk index and total count. Reordering or truncation is detected.</p>
+          </article>
+          <article class="feature">
+            <div class="icon-circle sm">👥</div>
+            <h3>Granular sharing</h3>
+            <p>Share any file with another account. The server routes wrapped DEKs; it never sees the key that opens the file.</p>
+          </article>
+          <article class="feature">
+            <div class="icon-circle sm">🧾</div>
+            <h3>Tamper-evident audit</h3>
+            <p>Uploads, downloads, shares and revocations are recorded server-side. Content stays confidential while actions stay accountable.</p>
+          </article>
+          <article class="feature">
+            <div class="icon-circle sm">🐍</div>
+            <h3>Python SDK + CLI</h3>
+            <p>The exact same wire protocol is implemented in Python. Automate uploads, downloads and sharing from scripts or CI.</p>
+          </article>
+          <article class="feature">
+            <div class="icon-circle sm">🔁</div>
+            <h3>Cross-implementation</h3>
+            <p>A Node interop harness proves the browser WebCrypto client and the Python core produce byte-compatible ciphertext.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section container">
+        <div class="glass cta-band">
+          <div>
+            <h2>Try the whole flow in two tabs.</h2>
+            <p class="muted">Register Alice, open an incognito tab as Bob, upload a file, share it, then decrypt it on Bob's side. Watch what the server stores in the Details panel.</p>
+          </div>
+          <button class="btn primary lg" data-auth="register">Create your vault</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="container footer">
+      <div class="brand small">
+        <span class="brand-mark">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5.1-3.4 9.3-8 11-4.6-1.7-8-5.9-8-11V5l8-3z"/><path class="check" d="M10.6 14.6l-2-2-1.4 1.4 3.4 3.4 6-6-1.4-1.5z"/></svg>
+        </span>
+        <span>SecureVault</span>
+      </div>
+      <p class="muted small">Educational reference implementation. Independently audited? Not yet — read the README before trusting it with state secrets.</p>
+      <div class="footer-links">
+        <a href="/docs" target="_blank" rel="noopener">OpenAPI</a>
+        <a href="#top">Back to top</a>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ============================== APP ============================== -->
+  <div id="app-view" class="hidden">
+    <header class="topbar">
+      <a class="brand" href="#">
+        <span class="brand-mark">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5.1-3.4 9.3-8 11-4.6-1.7-8-5.9-8-11V5l8-3z"/><path class="check" d="M10.6 14.6l-2-2-1.4 1.4 3.4 3.4 6-6-1.4-1.5z"/></svg>
+        </span>
+        <span>SecureVault</span>
+      </a>
+      <div class="topbar-right">
+        <span class="pill"><span class="dot ok"></span><span id="user-name">—</span></span>
+        <span class="pill auto-lock" id="autolock-pill" title="Auto-lock after 10 minutes of inactivity">🔒 <span id="autolock-clock">10:00</span></span>
+        <a class="btn ghost sm hide-sm" href="/admin" target="_blank" rel="noopener">Inspector</a>
+        <a class="btn ghost sm hide-sm" href="/docs" target="_blank" rel="noopener">API docs</a>
+        <button class="btn ghost sm" id="btn-refresh" type="button">Refresh</button>
+        <button class="btn danger sm" id="btn-logout" type="button">Lock vault</button>
+      </div>
+    </header>
+
+    <main class="dash container">
+      <section class="dash-head">
+        <div>
+          <span class="kicker">Encrypted workspace</span>
+          <h1>Your vault</h1>
+          <p class="muted">Files are decrypted only in this tab. The server holds ciphertext and wrapped keys.</p>
+        </div>
+        <div class="glass enc-status"><span class="dot ok"></span> End-to-end encrypted</div>
+      </section>
+
+      <section class="stat-grid" id="stat-grid"></section>
+
+      <div class="dash-cols">
+        <section class="panel glass">
+          <div class="panel-head"><h2>Encrypt &amp; upload</h2><span class="tag">client-side</span></div>
+          <p class="muted small">Plaintext is sealed locally, then only the ciphertext is sent.</p>
+          <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload a file">
+            <input id="file-input" type="file" hidden />
+            <div class="drop-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5l5 5"/><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>
+            </div>
+            <p><strong>Drop a file</strong> or <button type="button" class="link" id="browse-btn">browse</button></p>
+            <span class="muted small">Up to 64 MB · encrypted before upload</span>
+          </div>
+          <div id="upload-steps" class="steps hidden"></div>
+        </section>
+
+        <section class="panel glass">
+          <div class="panel-head"><h2>Key hierarchy</h2><span class="tag ok">unlocked</span></div>
+          <p class="muted small">Keys live in memory for this tab only and are dropped on lock.</p>
+          <div id="keychain" class="keychain"></div>
+        </section>
+      </div>
+
+      <section class="panel glass">
+        <div class="panel-head">
+          <div><h2>Your vault</h2><p class="muted small" id="vault-sub">Loading…</p></div>
+          <span class="tag" id="vault-count">0 files</span>
+        </div>
+        <div class="vault-toolbar">
+          <div class="search-row">
+            <input id="vault-search" type="search" placeholder="Search your files…" autocomplete="off" />
+            <select id="vault-sort" aria-label="Sort files">
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="name">Name A–Z</option>
+              <option value="size">Largest first</option>
+            </select>
+          </div>
+          <div class="quota">
+            <div class="quota-bar"><span id="quota-fill"></span></div>
+            <span class="muted small" id="quota-label">—</span>
+          </div>
+        </div>
+        <div id="file-list" class="file-list"></div>
+      </section>
+
+      <div class="dash-cols">
+        <section class="panel glass">
+          <div class="panel-head">
+            <h2>Audit trail</h2>
+            <button class="btn ghost sm" id="btn-export-audit" type="button">Export CSV</button>
+          </div>
+          <div id="audit-list" class="audit-list"></div>
+        </section>
+        <section class="panel glass">
+          <div class="panel-head"><h2>Protocol</h2><span class="tag">live</span></div>
+          <div id="protocol-list" class="protocol-list"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- ============================== AUTH ============================== -->
+  <div id="auth-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <div class="modal-card glass auth-card">
+      <button class="modal-close" data-close="auth-modal" aria-label="Close">×</button>
+      <div class="auth-brand">
+        <span class="brand-mark lg">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5.1-3.4 9.3-8 11-4.6-1.7-8-5.9-8-11V5l8-3z"/><path class="check" d="M10.6 14.6l-2-2-1.4 1.4 3.4 3.4 6-6-1.4-1.5z"/></svg>
+        </span>
+        <span class="brand-word">SecureVault</span>
+      </div>
+      <h2 id="auth-title">Welcome back</h2>
+      <p id="auth-sub" class="muted">Unlock your vault on this device.</p>
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="login" role="tab" type="button">Sign in</button>
+        <button class="tab" data-tab="register" role="tab" type="button">Create account</button>
+      </div>
+      <form id="auth-form" autocomplete="off" novalidate>
+        <label class="field">Username
+          <input id="auth-username" name="username" placeholder="alice" autocomplete="username" required minlength="3" maxlength="32" />
+        </label>
+        <label class="field">Password
+          <input id="auth-password" type="password" autocomplete="current-password" required minlength="8" placeholder="at least 8 characters" />
+        </label>
+        <div id="pw-meter" class="pw-meter hidden">
+          <div class="pw-bar"><span id="pw-fill"></span></div>
+          <span class="pw-text" id="pw-text">—</span>
+        </div>
+        <label class="field hidden" id="auth-confirm-wrap">Confirm password
+          <input id="auth-confirm" type="password" autocomplete="new-password" minlength="8" placeholder="repeat password" />
+        </label>
+        <div id="auth-progress" class="progress hidden"><span class="spinner"></span><span id="auth-progress-text">Working…</span></div>
+        <p id="auth-error" class="error hidden"></p>
+        <button id="auth-submit" class="btn primary full" type="submit">Sign in</button>
+      </form>
+      <p class="footnote center">Your password never leaves this device. It derives your keys with PBKDF2-HMAC-SHA256.</p>
+    </div>
+  </div>
+
+  <!-- ============================== UNLOCK ============================== -->
+  <div id="unlock-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="unlock-title">
+    <div class="modal-card glass auth-card compact">
+      <div class="auth-brand">
+        <span class="brand-mark lg">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5.1-3.4 9.3-8 11-4.6-1.7-8-5.9-8-11V5l8-3z"/><path class="check" d="M10.6 14.6l-2-2-1.4 1.4 3.4 3.4 6-6-1.4-1.5z"/></svg>
+        </span>
+      </div>
+      <h2 id="unlock-title">Unlock session</h2>
+      <p class="muted">Signed in as <strong id="unlock-user">—</strong>. Enter your password to re-derive the key that wraps your identity.</p>
+      <form id="unlock-form">
+        <label class="field">Password
+          <input id="unlock-password" type="password" autocomplete="current-password" required placeholder="password" />
+        </label>
+        <p id="unlock-error" class="error hidden"></p>
+        <button class="btn primary full" type="submit">Unlock vault</button>
+      </form>
+      <button class="btn ghost full" id="unlock-cancel" type="button">Use another account</button>
+    </div>
+  </div>
+
+  <!-- ============================== SHARE ============================== -->
+  <div id="share-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="share-title">
+    <div class="modal-card glass">
+      <button class="modal-close" data-close="share-modal" aria-label="Close">×</button>
+      <h2 id="share-title">Share file</h2>
+      <p class="muted" id="share-file-name">—</p>
+      <form id="share-form">
+        <label class="field">Recipient username
+          <input id="share-recipient" placeholder="bob" required minlength="3" maxlength="32" />
+        </label>
+        <p id="share-error" class="error hidden"></p>
+        <button class="btn primary full" type="submit">Wrap key &amp; share</button>
+      </form>
+      <div class="divider"><span>public link (no account needed)</span></div>
+      <div class="link-maker">
+        <label class="field inline-field">Expires in
+          <select id="link-ttl">
+            <option value="3600">1 hour</option>
+            <option value="86400" selected>1 day</option>
+            <option value="604800">7 days</option>
+          </select>
+        </label>
+        <button class="btn primary sm" id="btn-create-link" type="button">Create link</button>
+      </div>
+      <div id="link-list" class="link-list"></div>
+      <p class="footnote">The URL fragment holds a random 256-bit key. It never reaches the server, so the operator cannot open the link either.</p>
+      <div class="divider"><span>people with access</span></div>
+      <div id="share-people" class="people-list"></div>
+      <p class="footnote">The recipient's public key wraps a copy of the file's DEK. Revoking deletes that copy server-side.</p>
+    </div>
+  </div>
+
+  <!-- ============================== DETAILS ============================== -->
+  <div id="details-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="details-title">
+    <div class="modal-card glass details-card">
+      <button class="modal-close" data-close="details-modal" aria-label="Close">×</button>
+      <h2 id="details-title">Ciphertext inspector</h2>
+      <p class="muted small" id="details-sub">What the server actually stores for this file.</p>
+      <div id="details-body" class="details-body"></div>
+    </div>
+  </div>
+
+  <!-- ============================== PREVIEW ============================== -->
+  <div id="preview-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+    <div class="modal-card glass preview-card">
+      <button class="modal-close" data-close="preview-modal" aria-label="Close">×</button>
+      <h2 id="preview-title">Preview</h2>
+      <p class="muted small" id="preview-sub">Decrypted locally in this tab.</p>
+      <div id="preview-body" class="preview-body"></div>
+    </div>
+  </div>
+
+  <!-- ============================== PUBLIC LINK VIEW ============================== -->
+  <div id="link-view" class="hidden">
+    <header class="nav container">
+      <a class="brand" href="/">
+        <span class="brand-mark">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5.1-3.4 9.3-8 11-4.6-1.7-8-5.9-8-11V5l8-3z"/><path class="check" d="M10.6 14.6l-2-2-1.4 1.4 3.4 3.4 6-6-1.4-1.5z"/></svg>
+        </span>
+        <span>SecureVault</span>
+      </a>
+      <span class="tag js">shared link</span>
+    </header>
+    <main class="container link-main">
+      <div class="glass link-card">
+        <span class="badge"><span class="pulse"></span> Decryption key is in the URL fragment</span>
+        <h1 id="link-file-name">Opening encrypted share…</h1>
+        <p class="muted" id="link-file-meta">—</p>
+        <div id="link-state" class="link-state">
+          <span class="spinner big"></span>
+          <p>Fetching ciphertext and unlocking locally…</p>
+        </div>
+        <div class="link-actions">
+          <button class="btn primary lg" id="link-download" type="button" disabled>Download &amp; decrypt</button>
+          <a class="btn ghost lg" href="/">Open SecureVault</a>
+        </div>
+        <p class="footnote">The server never received this key. Your browser unwraps the file key from the URL fragment and decrypts the download locally.</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- ============================== GUIDED DEMO ============================== -->
+  <div id="tour-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+    <div class="modal-card glass tour-card">
+      <button class="modal-close" data-close="tour-modal" aria-label="Close">×</button>
+      <span class="kicker">Final-year demo script</span>
+      <h2 id="tour-title">Show what the server can see</h2>
+      <p class="muted">Follow these steps in a live demo. Each one proves a different part of the zero-knowledge design.</p>
+      <ol class="tour-steps">
+        <li><strong>Encrypt on the landing page.</strong> Type text, press <em>Encrypt in browser</em>. Point out the key exists only in the tab.</li>
+        <li><strong>Create account &amp; upload.</strong> Drop a text file. Watch the step log: encrypted before upload, ciphertext size is larger than the plaintext.</li>
+        <li><strong>Open Details.</strong> Show the raw <code>SVLT1</code> envelope and SHA-256 — no key needed to view it.</li>
+        <li><strong>Open the Server Inspector.</strong> Sign in with <code>demo-admin</code>. Search your file's secret words: <em>0 matches</em>. Show the users/files tables with no plaintext.</li>
+        <li><strong>Tamper test.</strong> In the Inspector press <em>Tamper</em> on your file, then download it in the app. AES-GCM integrity fails closed.</li>
+        <li><strong>Share with a second account.</strong> Register <code>bob</code> in an incognito tab, share the file, then download as Bob.</li>
+        <li><strong>Public link.</strong> Create a link in the Share dialog, open it in a private window. No account needed; the key rides in the URL fragment.</li>
+        <li><strong>Revoke.</strong> Remove Bob, refresh his tab: the wrapped key is gone, so access is denied server-side.</li>
+      </ol>
+      <div class="tour-actions">
+        <a class="btn ghost" href="/admin" target="_blank" rel="noopener">Open Server Inspector</a>
+        <button class="btn primary" data-auth="register" data-close="tour-modal">Create a vault</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/static/app.mjs"></script>
+</body>
+</html>
